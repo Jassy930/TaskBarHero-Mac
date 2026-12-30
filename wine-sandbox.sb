@@ -1,0 +1,32 @@
+(version 1)
+(allow default)
+
+; Keep Wine out of host volumes and common personal or credential stores.
+(deny file-read* file-write* file-test-existence file-map-executable
+      (subpath "/Volumes")
+      (subpath "/Network")
+      (subpath (string-append (param "HOME_DIR") "/Desktop"))
+      (subpath (string-append (param "HOME_DIR") "/Documents"))
+      (subpath (string-append (param "HOME_DIR") "/Downloads"))
+      (subpath (string-append (param "HOME_DIR") "/Movies"))
+      (subpath (string-append (param "HOME_DIR") "/Music"))
+      (subpath (string-append (param "HOME_DIR") "/Pictures"))
+      (subpath (string-append (param "HOME_DIR") "/Public"))
+      (subpath (string-append (param "HOME_DIR") "/.ssh"))
+      (subpath (string-append (param "HOME_DIR") "/.gnupg"))
+      (subpath (string-append (param "HOME_DIR") "/.aws"))
+      (subpath (string-append (param "HOME_DIR") "/.config"))
+      (subpath (string-append (param "HOME_DIR") "/Library/Keychains"))
+      (subpath (string-append (param "HOME_DIR") "/Library/Mail"))
+      (subpath (string-append (param "HOME_DIR") "/Library/Messages"))
+      (subpath (string-append (param "HOME_DIR") "/Library/Safari"))
+      (subpath (string-append (param "HOME_DIR") "/Library/Accounts"))
+      (subpath (string-append (param "HOME_DIR") "/Library/Containers"))
+      (subpath (string-append (param "HOME_DIR") "/Library/Group Containers"))
+      (subpath (string-append (param "HOME_DIR") "/Library/CloudStorage")))
+
+; The launcher owns these paths and Wine needs executable mappings for its runtime.
+(allow file-read* file-write* file-test-existence file-map-executable
+      (subpath (param "BASE"))
+      (subpath (param "CACHE"))
+      (subpath (param "RESOURCES")))

@@ -1,0 +1,15 @@
+REGEDIT4
+
+[HKEY_CURRENT_USER\Software\Wine\Mac Driver]
+"RetinaMode"="Y"
+
+[HKEY_CURRENT_CONFIG\Software\Fonts]
+"LogPixels"=dword:000000c0
+
+[HKEY_CURRENT_USER\Software\TesseractStudio\TaskBarHero]
+"preferredWindowZoomRate_h3503585913"=dword:00000003
+"windowZoomRate_h254723900"=dword:00000003
+"Screenmanager Resolution Height_h2627697771"=dword:000006f8
+"Screenmanager Resolution Width_h182942802"=dword:00000794
+"Screenmanager Resolution Window Height_h1684712807"=dword:000006f8
+"Screenmanager Resolution Window Width_h2524650974"=dword:00000794

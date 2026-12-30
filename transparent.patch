@@ -1,0 +1,59 @@
+--- winemetal_unix.c
++++ winemetal_unix.c
+@@ -1599,9 +1599,32 @@
+   return STATUS_SUCCESS;
+ }
++
++@interface NSWindow (WineWindowHandle)
++@property(readonly) void *hwnd;
++@end
++
++// Wine 10 include/ntuser.h, unix side of GetWindowLongW(hwnd, GWL_EXSTYLE).
++extern uintptr_t NtUserCallHwndParam(void *hwnd, uintptr_t param, unsigned code);
++enum { GetWindowLongW = 11, GWL_EXSTYLE = -20, WS_EX_TRANSPARENT = 0x20 };
++static char gameHandle, lastPassThrough;
+
+ static NTSTATUS
+ _MetalLayer_nextDrawable(void *obj) {
+   struct unixcall_generic_obj_obj_ret *params = obj;
+-  params->ret = (obj_handle_t)[(CAMetalLayer *)params->handle nextDrawable];
++  CAMetalLayer *layer = (CAMetalLayer *)params->handle;
++  NSValue *handle = objc_getAssociatedObject(layer, &gameHandle);
++  if (handle) {
++    // Read the game's hit test on the Wine thread. Only AppKit touches the window.
++    uintptr_t style = NtUserCallHwndParam(handle.pointerValue, GWL_EXSTYLE, GetWindowLongW);
++    BOOL pass = (style & WS_EX_TRANSPARENT) != 0;
++    if (pass != [objc_getAssociatedObject(layer, &lastPassThrough) boolValue]) {
++      objc_setAssociatedObject(layer, &lastPassThrough, @(pass), OBJC_ASSOCIATION_RETAIN);
++      dispatch_async(dispatch_get_main_queue(), ^{
++        if ([layer.delegate isKindOfClass:NSView.class])
++          ((NSView *)layer.delegate).window.ignoresMouseEvents = pass;
++      });
++    }
++  }
++  params->ret = (obj_handle_t)[layer nextDrawable];
+   return STATUS_SUCCESS;
+ }
+@@ -1628,5 +1651,21 @@
+   execute_on_main(^{
+     layer.device = (id<MTLDevice>)props->device;
+-    layer.opaque = props->opaque;
++    NSView *view = [layer.delegate isKindOfClass:NSView.class] ? (NSView *)layer.delegate : nil;
++    NSWindow *window = view.window;
++    if ([window.title isEqualToString:@"TaskBarHero"]) {
++      if ([window respondsToSelector:@selector(setUsePerPixelAlpha:)])
++        [window setValue:@YES forKey:@"usePerPixelAlpha"];
++      if ([window respondsToSelector:@selector(hwnd)])
++        objc_setAssociatedObject(layer, &gameHandle, [NSValue valueWithPointer:window.hwnd], OBJC_ASSOCIATION_RETAIN);
++      window.opaque = NO;
++      window.backgroundColor = NSColor.clearColor;
++      window.hasShadow = NO;
++      for (CALayer *parent = layer; parent; parent = parent.superlayer) {
++        parent.opaque = NO;
++        parent.backgroundColor = nil;
++      }
++    } else {
++      layer.opaque = props->opaque;
++    }
+     layer.framebufferOnly = props->framebuffer_only;
+     layer.contentsScale = props->contents_scale;
