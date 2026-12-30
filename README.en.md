@@ -22,6 +22,7 @@ For errors, choose **Show log** or check `~/Library/Application Support/TBHMac/s
 
 - New installations enable Retina and 2× game scaling without forcing a monitor position. On the tested built-in display, a 970 × 892 point window rendered at 1940 × 1784 pixels. On smaller or mixed displays the game may adjust scaling. Use the in-game scale setting as needed.
 - Transparent areas pass mouse clicks to the app underneath. TBH controls the hit regions for game buttons. **Move to bottom of main display** runs only when selected.
+- If Windows Steam is still running during an upgrade, choose **Quit Windows Steam** from the TBH menu, confirm, then choose **Set up runtime** to continue the migration.
 - Quitting the launcher leaves Steam and the game running. Quit both before upgrading. Setup preserves existing game preferences. Check Steam prompts before interrupting a session on another device.
 - Removing the app preserves the library. Keep `~/Library/Application Support/TBHMac/tbh/` private. It contains login data, game files and saves. Before removing it, check Steam Cloud and back up local saves.
 

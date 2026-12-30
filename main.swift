@@ -19,6 +19,8 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var sandboxProfile = Bundle.main.url(forResource: "wine-sandbox", withExtension: "sb")
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let play = NSMenuItem(title: "", action: #selector(launchGame), keyEquivalent: "")
+    private let closeSteamItem = NSMenuItem(title: tr("关闭 Windows Steam", "Quit Windows Steam"),
+                                            action: #selector(closeSteam), keyEquivalent: "")
     private let move = NSMenuItem(title: tr("移到主屏底部", "Move to bottom of main display"),
                                   action: #selector(positionGame), keyEquivalent: "")
     private var preparing = false
@@ -54,6 +56,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: tr("打开 Windows 版 Steam", "Open Windows Steam"), action: #selector(showSteam), keyEquivalent: "")
         menu.addItem(withTitle: tr("打开游戏商店页", "Open the Steam store page"), action: #selector(store), keyEquivalent: "")
+        menu.addItem(closeSteamItem)
         menu.addItem(.separator())
         menu.addItem(withTitle: tr("退出启动器", "Quit launcher"), action: #selector(quit), keyEquivalent: "q")
         for item in menu.items where !item.isSeparatorItem { item.target = self }
@@ -72,7 +75,7 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
             : installed ? tr("启动 Task Bar Hero", "Play Task Bar Hero")
             : tr("通过 Steam 安装游戏", "Install game via Steam")
         for item in menu.items where !item.isSeparatorItem {
-            item.isEnabled = !preparing && (ready || item == play || item.action == #selector(quit))
+            item.isEnabled = !preparing && (ready || item == play || item == closeSteamItem || item.action == #selector(quit))
         }
         move.isEnabled = !preparing && ready && installed
     }
@@ -137,18 +140,22 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func run(_ arguments: [String], positioning: Bool = false) {
-        guard let sandboxProfile else {
+    private func run(_ arguments: [String], positioning: Bool = false, sandboxed: Bool = true) {
+        guard !sandboxed || sandboxProfile != nil else {
             alert(tr("启动器缺少安全策略文件。请重新安装应用。", "The launcher is missing its security profile. Reinstall the app."))
             return
         }
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/sandbox-exec")
+        process.executableURL = sandboxed ? URL(fileURLWithPath: "/usr/bin/sandbox-exec") : wine
         process.currentDirectoryURL = steam
-        process.arguments = ["-D", "BASE=\(base.path)", "-D", "CACHE=\(cache.path)",
-                             "-D", "HOME_DIR=\(files.homeDirectoryForCurrentUser.path)",
-                             "-D", "RESOURCES=\(Bundle.main.resourceURL?.path ?? "")",
-                             "-f", sandboxProfile.path, wine.path] + arguments
+        if sandboxed, let sandboxProfile {
+            process.arguments = ["-D", "BASE=\(base.path)", "-D", "CACHE=\(cache.path)",
+                                 "-D", "HOME_DIR=\(files.homeDirectoryForCurrentUser.path)",
+                                 "-D", "RESOURCES=\(Bundle.main.resourceURL?.path ?? "")",
+                                 "-f", sandboxProfile.path, wine.path] + arguments
+        } else {
+            process.arguments = arguments
+        }
         var env = ProcessInfo.processInfo.environment
         env["WINEPREFIX"] = prefix.path
         env["DYLD_FALLBACK_LIBRARY_PATH"] = base.appending(path: "runtime/cxwine/crossover-25.1.1-wine-macos-arm/lib").path + ":/usr/lib"
@@ -195,6 +202,13 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func showSteam() { openSteam(["steam://open/main"]) }
     @objc private func store() { openSteam(["steam://store/3678970"]) }
+
+    @objc private func closeSteam() {
+        guard alert(tr("请先保存并退出游戏。确定要关闭 Windows Steam 吗？",
+                       "Save and quit the game first. Quit Windows Steam now?"),
+                    confirm: tr("关闭 Steam", "Quit Steam")) else { return }
+        run(["taskkill", "/F", "/IM", "steam.exe", "/T"], sandboxed: false)
+    }
 
     @objc private func positionGame() {
         guard let exe = Bundle.main.url(forResource: "position", withExtension: "exe") else {
