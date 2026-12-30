@@ -147,18 +147,21 @@ final class Launcher: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let process = Process()
         process.executableURL = sandboxed ? URL(fileURLWithPath: "/usr/bin/sandbox-exec") : wine
+        let libraries = base.appending(path: "runtime/cxwine/crossover-25.1.1-wine-macos-arm/lib").path + ":/usr/lib"
+        var env = ProcessInfo.processInfo.environment
         process.currentDirectoryURL = steam
         if sandboxed, let sandboxProfile {
+            // macOS strips DYLD_* when starting sandbox-exec. Set Wine's FreeType path inside the sandbox.
             process.arguments = ["-D", "BASE=\(base.path)", "-D", "CACHE=\(cache.path)",
                                  "-D", "HOME_DIR=\(files.homeDirectoryForCurrentUser.path)",
                                  "-D", "RESOURCES=\(Bundle.main.resourceURL?.path ?? "")",
-                                 "-f", sandboxProfile.path, wine.path] + arguments
+                                 "-f", sandboxProfile.path, "/usr/bin/env",
+                                 "DYLD_FALLBACK_LIBRARY_PATH=\(libraries)", wine.path] + arguments
         } else {
+            env["DYLD_FALLBACK_LIBRARY_PATH"] = libraries
             process.arguments = arguments
         }
-        var env = ProcessInfo.processInfo.environment
         env["WINEPREFIX"] = prefix.path
-        env["DYLD_FALLBACK_LIBRARY_PATH"] = base.appending(path: "runtime/cxwine/crossover-25.1.1-wine-macos-arm/lib").path + ":/usr/lib"
         env["HOME"] = sandboxHome.path
         env["TMPDIR"] = sandboxTemp.path
         env["XDG_CACHE_HOME"] = cache.path
